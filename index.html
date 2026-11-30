@@ -233,6 +233,38 @@ transition: opacity 0.25s ease, transform 0.25s ease;
   .map-card { background:#ede4cf; border:1px solid #cbbba0; border-radius:5px; padding:7px 8px; display:flex; flex-direction:column; align-items:center; justify-content:space-between; font-family:Arial, sans-serif; }
   .map-title { font-size:10px; text-transform:uppercase; letter-spacing:0.6px; color:#6b533b; font-weight:bold; text-align:center; }
   .map-caption { font-size:10.5px; font-weight:bold; color:#2b2118; text-align:center; line-height:1.2; }
+  #panel { display:flex; flex-direction:column; justify-content:space-between; }
+  .album-wrap { flex:1 1 auto; min-height:0; overflow-y:auto; }
+
+  @media (max-height: 760px) {
+    .bottom { padding: 5px 8px; gap: 8px; }
+    .grid {
+      background: repeating-linear-gradient(180deg, #f4efe2 0px, #f4efe2 17px, #d5ccb8 18px);
+      grid-template-rows: repeat(8, 18px);
+      padding: 4px 10px;
+    }
+    .cell, .note-header, .note-empty { height: 18px; font-size: 11.5px; line-height: 18px; }
+    .photo { height: 102px; }
+    .polaroid { padding: 4px 6px 3px; }
+    .polaroid-img { width: 102px; height: 68px; }
+    .polaroid-label { font-size: 11px; margin-top: 2px; }
+    .film { padding: 3px; font-size: 12px; }
+    .sunbar { height: 15px; }
+
+    #overlay { padding: 8px; }
+    #panel { padding: 8px 14px; max-height: 97vh; }
+    #panel h2 { font-size: 18px !important; margin: 0 0 4px !important; }
+    .score-box { padding: 4px 10px; margin: 4px 0; font-size: 12.5px; }
+    .album-wrap { padding: 4px 7px; margin: 4px 0; }
+    .album-group { margin-bottom: 3px; }
+    .album-group-title { font-size: 9px; margin-bottom: 2px; }
+    .album-grid { gap: 3px; }
+    .scrap-card { padding: 1px 2px; font-size: 8.5px; }
+    .scrap-card svg { height: 14px; }
+    .scrap-name { font-size: 8.5px; }
+    .scrap-meta { font-size: 7.5px; }
+    .scrap-empty { height: 28px; }
+  }
 </style>
 </head>
 <body>
