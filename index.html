@@ -200,6 +200,7 @@ transition: opacity 0.25s ease, transform 0.25s ease;
   .scrap-meta { color:#555; font-size:8px; line-height:1; }
   .scrap-empty { border:1.5px dashed #524b44; background:rgba(255,255,255,0.03); border-radius:4px; height:clamp(33px, 4.5vh, 45px); box-sizing:border-box; }
   .scrap-card.this-round { outline:3px solid #22c55e; outline-offset:0px; box-shadow:0 0 12px rgba(34,197,94,0.75); }
+.scrap-card.selected { outline:3px solid #facc15; outline-offset:1px; box-shadow:0 0 14px rgba(250,204,21,0.95); transform:scale(1.05); z-index:5; }
   .scrap-badge { position:absolute; top:-4px; right:-3px; background:#d97706; color:#fff; font-size:7.5px; font-weight:bold; padding:1px 3px; border-radius:3px; letter-spacing:0.3px; box-shadow:0 1px 3px rgba(0,0,0,0.6); }
   /* LINTUKIRJA-SIVUN TYYLIT (helppo muokata yhdessä paikassa) */
   .book-page { background:#f6f0e1; color:#2b2118; border:2px solid #8c7355; border-radius:6px; padding:18px 24px; max-width:660px; margin:0 auto; text-align:left; box-shadow:inset 0 0 28px rgba(139,115,85,0.22), 0 12px 32px rgba(0,0,0,0.75); font-family:Georgia, 'Times New Roman', serif; }
@@ -320,6 +321,7 @@ transition: opacity 0.25s ease, transform 0.25s ease;
         <path d="M112,236 L252,236 L248,247 L116,247 Z" fill="#3b6b32" stroke="#1b3616" stroke-width="1.5"/>
         <rect x="158" y="256" width="48" height="10" rx="2" fill="#1b3616"/>
         <text x="182" y="294" text-anchor="middle" fill="#d9e8d5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" letter-spacing="1">REITTIOPPAAT</text>
+<text x="182" y="346" text-anchor="middle" fill="#3a342e" font-family="Georgia, serif" font-size="7.3" font-style="italic" letter-spacing="0.6" opacity="0.88">© O. Suvanto 2026</text>
         <g transform="translate(274, 134)">
           <polygon points="0,0 245,0 264,16 245,32 0,32" fill="#8f8375" stroke="#474039" stroke-width="1.5"/>
           <polygon points="0,0 16,0 16,32 0,32" fill="#b91c1c"/>
@@ -379,7 +381,7 @@ transition: opacity 0.25s ease, transform 0.25s ease;
         </g>
       </svg>
     </div>
-    <p style="color:#e7e5e4;font-size:16px;margin:0;letter-spacing:0.4px;">Paina <kbd style="background:#2d5920;border:1px solid #4f8c3b;border-radius:4px;padding:2px 9px;font-family:monospace;color:#fff;font-weight:bold;">SPACE</kbd> jatkaaksesi</p>
+<p style="color:#e7e5e4;font-size:16px;margin:0;letter-spacing:0.4px;">Paina <kbd style="background:#2d5920;border:1px solid #4f8c3b;border-radius:4px;padding:2px 9px;font-family:monospace;color:#fff;font-weight:bold;">ENTER</kbd> jatkaaksesi</p>
   </div>
 </div>
 
@@ -1168,8 +1170,11 @@ let pool=[];defs.forEach(d=>{for(let i=0;i<d.w;i++)pool.push(d)});
 let birds=[],sight={},sessionAlbum=JSON.parse(localStorage.getItem('linturetki_album')||'{}');
 let newThisRound=new Set(),running=false,paused=false,pauseStart=0,canCloseBook=false;
 let pendingFilmSound=false,nextSpawns=[],canRestart=true,confirmAlbumReset=false,readingNews=false;
+let albumCursor = 0;
+let browsingBookFromAlbum = false;
 let introPhase='title',startTime=0,nextReady=0,filmShots=0,totalPhotos=0,tripDate='',lastLoggedBird='';
 let boatActive=false,boatPhotographed=false,notebookOrder=[],boatState=null,mx=0,my=0,tx=0,ty=0,gameId=0;
+let hikersActive=false,hikersPhotographed=false,hikersState=null;
 
 const BEHAVIOR={
   "Talitiainen":"slow","Kuhankeittäjä":"slow","Mustarastas":"hop","Punarinta":"hop","Tilhi":"hop","Harakka":"magpieHop","Västäräkki":"walker","Keltavästäräkki":"walker","Punajalkaviklo":"walker","Pyy":"walker","Metso":"run","Fasaani":"pheasant",
@@ -1201,39 +1206,38 @@ function getBirdSVG(name, isPhoto=false){
     'Hippiäinen': `<polygon points="36,40 20,42 21,36" fill="#4f5d2f"/><ellipse cx="48" cy="38" rx="15" ry="12" fill="#82994a"/><ellipse cx="48" cy="41" rx="12" ry="8" fill="#cbd69e"/><path d="M55,22 Q63,18 69,24 Q62,25 55,22 Z" fill="#ff9900" stroke="#181818" stroke-width="1.5"/><circle cx="63" cy="29" r="2.2" fill="#000"/><polygon points="70,31 77,32 70,33.5" fill="#333"/>`,
     'Pajulintu': `<polygon points="34,40 12,44 14,36" fill="#5d6b38"/><ellipse cx="48" cy="38" rx="18" ry="11" fill="#7c8f48"/><path d="M34,40 Q50,48 64,39 L62,35 L34,36 Z" fill="#eef2b6"/><path d="M56,25 Q64,23 69,26" stroke="#f7f9c8" stroke-width="2" fill="none"/><circle cx="63" cy="28" r="1.6" fill="#111"/><polygon points="71,28 80,29.5 71,31" fill="#5c4d3c"/>`,
     'Mustarastas': `<polygon points="34,41 8,45 10,36" fill="#141414"/><ellipse cx="49" cy="38" rx="20" ry="13" fill="#1c1c1c"/><circle cx="65" cy="28" r="9" fill="#1c1c1c"/><polygon points="73,26 85,28.5 73,31" fill="#f5a623"/><circle cx="66" cy="26.5" r="2.2" fill="#111" stroke="#f5a623" stroke-width="1.2"/><line x1="46" y1="49" x2="44" y2="60" stroke="#332920" stroke-width="2"/><line x1="53" y1="49" x2="55" y2="60" stroke="#332920" stroke-width="2"/>`,
-    'Käpytikka': `<polygon points="34,43 14,50 18,39" fill="#181818"/><ellipse cx="49" cy="38" rx="18" ry="13" fill="#181818"/><path d="M40,42 Q54,48 64,38 L58,34 L38,37 Z" fill="#f5f5f5"/><ellipse cx="47" cy="34" rx="8" ry="4.5" fill="#ffffff"/><ellipse cx="36" cy="44" rx="6" ry="3.5" fill="#d92626"/><circle cx="63" cy="27" r="9" fill="#ffffff"/><path d="M55,21 Q63,16 70,22 Z" fill="#181818"/><circle cx="55" cy="24" r="3.5" fill="#d92626"/><polygon points="71,25 86,27 71,29.5" fill="#4a5568"/><circle cx="64" cy="26" r="1.5" fill="#000"/>`,
-    'Puukiipijä': `<polygon points="34,41 12,47 15,38" fill="#7a5638"/><ellipse cx="48" cy="38" rx="17" ry="10" fill="#8c6239"/><path d="M35,35 L42,33 M45,36 L52,34 M38,39 L46,37" stroke="#e6d3b3" stroke-width="1.5"/><path d="M35,41 Q50,47 64,39 L60,36 L35,38 Z" fill="#ffffff"/><path d="M56,26 Q63,24 68,27" stroke="#fff" stroke-width="1.8" fill="none"/><path d="M70,28 Q79,28 84,33 Q77,31 70,30 Z" fill="#3b2f2f"/><circle cx="64" cy="28.5" r="1.4" fill="#000"/>`,
+    'Käpytikka': `<line x1="47" y1="43" x2="46" y2="47.5" stroke="#222" stroke-width="1.8"/><line x1="53" y1="43" x2="54" y2="47.5" stroke="#222" stroke-width="1.8"/><polygon points="34,42 12,48 16,38 35,37" fill="#181818"/><path d="M34,37 C42,27 56,27 63,34 C61,44 48,47 34,42 Z" fill="#f8fafc"/><path d="M35,41.5 Q40,39.5 44,43 C41,45 37,44.5 35,41.5 Z" fill="#dc2626"/><path d="M33,38 C40,27 54,27 61,33 L49,40 L26,42 Z" fill="#181818"/><rect x="39" y="32.8" width="11.5" height="3.2" rx="1.2" transform="rotate(-8 44.8 34.4)" fill="#ffffff"/><circle cx="33" cy="39.5" r="1" fill="#fff"/><circle cx="37" cy="38.5" r="1" fill="#fff"/><circle cx="36" cy="40.8" r="1" fill="#fff"/><g transform="rotate(10 61 27)"><circle cx="61" cy="27" r="7.8" fill="#181818"/><ellipse cx="62.5" cy="28.2" rx="5.2" ry="4.4" fill="#ffffff"/><ellipse cx="67.5" cy="25" rx="1.8" ry="2" fill="#ffffff"/><path d="M58,30.5 L64,32.5" stroke="#181818" stroke-width="1.6"/><path d="M53.5,25.5 A3,3 0 0,1 56.5,22.8 L56.5,27.8 Z" fill="#dc2626"/><polygon points="68.5,25 83,26.8 68.5,29" fill="#475569"/><circle cx="63.5" cy="26.5" r="1.4" fill="#000"/></g>`,
+    'Puukiipijä': `<line x1="48" y1="41" x2="47" y2="45" stroke="#6b4b2b" stroke-width="1.3"/><line x1="53" y1="41" x2="54" y2="45" stroke="#6b4b2b" stroke-width="1.3"/><polygon points="35,40 12,45 15,37 36,36" fill="#6b4b2b"/><path d="M35,39 C44,44 58,44 65,36 L58,34 L36,37 Z" fill="#f8fafc"/><path d="M33,38 C40,26 55,26 64,34 C61,39 48,41 33,38 Z" fill="#7c5634"/><path d="M37,33 L42,31 M45,32 L50,30 M53,32 L58,31 M39,36 L45,35 M48,36 L54,35 M42,38 L47,37" stroke="#e9d8a6" stroke-width="1.4" stroke-linecap="round"/><path d="M56,31 C56,23 63,21 69,25 C70,29 68,34 62,35 L56,33 Z" fill="#7c5634"/><path d="M58,33 C62,35 67,34 69,30 L64,30 Z" fill="#f8fafc"/><path d="M58,26.5 Q63.5,24.8 68,27" stroke="#f8fafc" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M68.5,27.5 Q77,27.5 83,32.5 Q76,29.2 68.5,28.8 Z" fill="#3b2f2f"/><circle cx="64.5" cy="28.2" r="1.4" fill="#000"/>`,
     'Västäräkki': `<line x1="47" y1="48" x2="45" y2="61" stroke="#222" stroke-width="1.6"/><line x1="52" y1="48" x2="54" y2="61" stroke="#222" stroke-width="1.6"/><polygon points="34,39 4,42 5,36" fill="#181818"/><line x1="34" y1="41" x2="6" y2="43" stroke="#fff" stroke-width="1.3"/><ellipse cx="48" cy="38" rx="16" ry="10" fill="#9ca3af"/><path d="M36,41 Q50,47 62,39 L58,35 L36,37 Z" fill="#fff"/><path d="M55,31 Q62,33 63,40 Q55,42 52,36 Z" fill="#181818"/><circle cx="62" cy="27" r="7.5" fill="#fff"/><path d="M55,23 Q60,19 66,22 L62,25 Z" fill="#181818"/><polygon points="69,26 78,27.5 69,29" fill="#222"/><circle cx="63" cy="26.5" r="1.3" fill="#000"/>`,
     'Punajalkaviklo': `<line x1="46" y1="46" x2="43" y2="64" stroke="#e03131" stroke-width="2.2"/><line x1="53" y1="46" x2="56" y2="64" stroke="#e03131" stroke-width="2.2"/><polygon points="34,38 16,41 18,34" fill="#7c6a56"/><ellipse cx="49" cy="37" rx="18" ry="11" fill="#8c7862"/><path d="M36,40 Q50,46 63,39 L60,36 L36,37 Z" fill="#f3efe6"/><circle cx="64" cy="26" r="7.5" fill="#8c7862"/><polygon points="71,25 88,26.5 71,28" fill="#e03131"/><polygon points="81,25.8 88,26.5 81,27.2" fill="#222"/><circle cx="65" cy="25" r="1.4" fill="#000"/>`,
     'Pyy': `<polygon points="34,41 16,45 18,35" fill="#7a6855"/><line x1="17" y1="36" x2="17" y2="44" stroke="#181818" stroke-width="2.2"/><ellipse cx="49" cy="39" rx="19" ry="14" fill="#8f7a64"/><path d="M38,36 L44,34 M47,38 L53,36 M40,42 L48,40" stroke="#3b3127" stroke-width="1.8"/><circle cx="64" cy="27" r="8.5" fill="#8f7a64"/><polygon points="58,20 63,14 66,20" fill="#7a6855"/><ellipse cx="64" cy="31" rx="4.5" ry="3.5" fill="#181818" stroke="#fff" stroke-width="1"/><polygon points="72,26 80,27.5 72,29" fill="#333"/><circle cx="65" cy="25.5" r="1.4" fill="#000"/>`,
-
-    'Huuhkaja': `<ellipse cx="50" cy="40" rx="19" ry="20" fill="#8c6239"/><path d="M38,34 L43,40 M48,32 L52,40 M56,34 L60,40 M42,45 L46,52 M52,45 L56,52" stroke="#2e1f12" stroke-width="2"/><circle cx="50" cy="21" r="13" fill="#9c7044"/><polygon points="38,13 33,4 43,11" fill="#4a331d"/><polygon points="62,13 67,4 57,11" fill="#4a331d"/><circle cx="45" cy="20" r="4.2" fill="#ff7b00"/><circle cx="45" cy="20" r="1.8" fill="#000"/><circle cx="55" cy="20" r="4.2" fill="#ff7b00"/><circle cx="55" cy="20" r="1.8" fill="#000"/><polygon points="48,23 52,23 50,28" fill="#222"/>`,
+    'Huuhkaja': `<path d="M31,42 C30,27 38,23 50,23 C62,23 70,27 69,42 C68,53 61,59.5 50,59.5 C39,59.5 32,53 31,42 Z" fill="#b58d52"/><path d="M39,25 C31,28 29,43 36,57.5 C37,48 36,36 39,25 Z" fill="#3a2614"/><path d="M61,25 C69,28 71,43 64,57.5 C63,48 64,36 61,25 Z" fill="#3a2614"/><path d="M44,26 Q50,31 56,26 Q52,33 48,33 Z" fill="#f3ede2"/><g stroke="#291a0d" stroke-width="2" stroke-linecap="round"><line x1="41" y1="31" x2="40" y2="38"/><line x1="46" y1="33" x2="45" y2="40"/><line x1="54" y1="33" x2="55" y2="40"/><line x1="59" y1="31" x2="60" y2="38"/><line x1="39" y1="41" x2="38" y2="47"/><line x1="44" y1="42" x2="43" y2="48"/><line x1="50" y1="41" x2="50" y2="47"/><line x1="56" y1="42" x2="57" y2="48"/><line x1="61" y1="41" x2="62" y2="47"/></g><path d="M39,51 L61,51 M41,54 L59,54 M44,57 L56,57" stroke="#4a331d" stroke-width="1" stroke-dasharray="2,2"/><path d="M41,58.5 L39,61.5 M44,59 L44,62 M56,59 L56,62 M59,58.5 L61,61.5" stroke="#57493a" stroke-width="1.8" stroke-linecap="round"/><path d="M36,19 C36,12 42,10 50,11 C58,10 64,12 64,19 C64,25 58,28 50,28 C42,28 36,25 36,19 Z" fill="#8f7556"/><path d="M38,19 C38,14 45,14 50,18 C55,14 62,14 62,19 C62,24 57,26.5 50,26.5 C43,26.5 38,24 38,19 Z" fill="#a89072" stroke="#3a2614" stroke-width="1.2"/><polygon points="41,13 28,9 38,16" fill="#291a0d"/><polygon points="59,13 72,9 62,16" fill="#291a0d"/><circle cx="44.5" cy="18.5" r="2.8" fill="#ea580c"/><circle cx="44.5" cy="18.5" r="1.3" fill="#000"/><circle cx="55.5" cy="18.5" r="2.8" fill="#ea580c"/><circle cx="55.5" cy="18.5" r="1.3" fill="#000"/><path d="M39,14.5 L48.5,18.2 L50,19.5 L51.5,18.2 L61,14.5" stroke="#e7e0d2" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M39.5,13.5 L48.5,17.2 M60.5,13.5 L51.5,17.2" stroke="#291a0d" stroke-width="1.6" stroke-linecap="round"/><polygon points="48.5,19.5 51.5,19.5 50,24.5" fill="#1c1917"/>`,
     'Varis': `<path d="M52,33 L32,14 L18,17 L34,35 Z" fill="#181818"/><polygon points="35,41 10,47 14,35" fill="#181818"/><ellipse cx="48" cy="38" rx="18" ry="11" fill="#6b7280"/><circle cx="66" cy="30" r="8.5" fill="#181818"/><polygon points="73,27 88,31 73,34" fill="#222"/><circle cx="69" cy="29" r="1.5" fill="#fff"/><path d="M56,37 L38,57 L22,55 L40,36 Z" fill="#181818"/>`,
     'Naurulokki': `<path d="M50,33 L32,12 L22,16 L38,34 Z" fill="#cbd5e1"/><polygon points="34,39 14,43 16,35" fill="#ffffff"/><ellipse cx="48" cy="38" rx="18" ry="10" fill="#ffffff"/><circle cx="65" cy="30" r="8" fill="#3b2316"/><polygon points="72,28 85,30 72,32" fill="#c92a2a"/><circle cx="67" cy="28.5" r="1.4" fill="#fff"/><path d="M56,38 L38,58 L26,55 L42,37 Z" fill="#94a3b8"/><polygon points="26,55 21,59 30,57" fill="#181818"/>`,
     'Kalatiira': `<path d="M50,34 L28,10 L18,14 L38,35 Z" fill="#cbd5e1"/><polygon points="34,38 8,33 22,38 8,44" fill="#e2e8f0"/><ellipse cx="48" cy="38" rx="17" ry="8.5" fill="#f8fafc"/><circle cx="64" cy="32" r="7" fill="#ffffff"/><path d="M57,30 Q64,23 71,30 Z" fill="#181818"/><polygon points="70,30 88,32 70,34" fill="#e03131"/><polygon points="83,31.2 88,32 83,32.8" fill="#111"/><path d="M56,38 L34,60 L24,57 L42,37 Z" fill="#94a3b8"/>`,
     'Laulujoutsen': `<ellipse cx="44" cy="44" rx="26" ry="13" fill="#ffffff"/><path d="M30,40 Q46,32 60,42" stroke="#e2e8f0" stroke-width="2" fill="none"/><path d="M64,43 Q70,28 68,16" stroke="#ffffff" stroke-width="7" stroke-linecap="round" fill="none"/><circle cx="69" cy="14" r="5.5" fill="#ffffff"/><polygon points="73,12 86,15 73,18" fill="#f59f00"/><polygon points="80,13.5 86,15 80,16.5" fill="#181818"/><circle cx="70.5" cy="13" r="1.2" fill="#000"/>`,
-    'Kuikka': `<ellipse cx="46" cy="44" rx="25" ry="11" fill="#1c2026"/><path d="M32,40 L36,40 M40,40 L44,40 M48,40 L52,40 M35,44 L39,44 M43,44 L47,44" stroke="#ffffff" stroke-width="2.2" stroke-dasharray="2,2"/><path d="M64,42 L68,24" stroke="#1c2026" stroke-width="8" stroke-linecap="round"/><path d="M62,33 L67,33 M62,36 L67,36" stroke="#fff" stroke-width="1.3"/><ellipse cx="70" cy="21" rx="7.5" ry="5.5" fill="#5c6672"/><polygon points="77,19 93,21 77,23" fill="#111"/><circle cx="71" cy="20" r="1.4" fill="#e03131"/>`,
+    'Kuikka': `<ellipse cx="46" cy="44" rx="25" ry="11" fill="#1c2026"/><path d="M59,41 C66,40 70,45 71,49 C66,51 60,51 57,49 C57,46 58,43 59,41 Z" fill="#f8fafc"/><g fill="#ffffff"><rect x="33" y="38" width="1.7" height="1.7"/><rect x="36.5" y="38" width="1.7" height="1.7"/><rect x="40" y="38" width="1.7" height="1.7"/><rect x="43.5" y="38" width="1.7" height="1.7"/><rect x="34.8" y="40.8" width="1.7" height="1.7"/><rect x="38.3" y="40.8" width="1.7" height="1.7"/><rect x="41.8" y="40.8" width="1.7" height="1.7"/><rect x="33" y="43.6" width="1.7" height="1.7"/><rect x="36.5" y="43.6" width="1.7" height="1.7"/><rect x="40" y="43.6" width="1.7" height="1.7"/><rect x="43.5" y="43.6" width="1.7" height="1.7"/></g><path d="M63,42 L67,23" stroke="#64748b" stroke-width="8.5" stroke-linecap="round"/><path d="M66,42 L69.5,23" stroke="#18181b" stroke-width="4.5" stroke-linecap="round"/><line x1="63" y1="29" x2="63" y2="39" stroke="#ffffff" stroke-width="1.2"/><line x1="65.2" y1="29" x2="65.2" y2="39" stroke="#ffffff" stroke-width="1.2"/><ellipse cx="69.5" cy="20.5" rx="7.8" ry="5.5" fill="#64748b"/><path d="M66,22 Q72,22 76,24.5 L67,25.5 Z" fill="#18181b"/><polygon points="76.5,19 93,21 76.5,23" fill="#111"/><circle cx="71" cy="19.5" r="1.4" fill="#dc2626"/>`,
     'Silkkiuikku': `<ellipse cx="45" cy="45" rx="23" ry="11" fill="#5c4938"/><path d="M30,48 Q46,52 62,47" stroke="#f8fafc" stroke-width="3" fill="none"/><path d="M62,43 L65,24" stroke="#f8fafc" stroke-width="6.5" stroke-linecap="round"/><circle cx="66" cy="20" r="6.5" fill="#d96b27"/><circle cx="65" cy="21" r="7.5" fill="none" stroke="#181818" stroke-width="2" stroke-dasharray="12,10"/><polygon points="60,15 55,9 64,14" fill="#181818"/><polygon points="66,14 63,8 69,14" fill="#181818"/><polygon points="72,19 86,20.5 72,22" fill="#e87a7a"/><circle cx="67.5" cy="19" r="1.3" fill="#e03131"/>`,
     'Kurki': `<line x1="44" y1="42" x2="41" y2="68" stroke="#222" stroke-width="2.2"/><line x1="51" y1="42" x2="54" y2="68" stroke="#222" stroke-width="2.2"/><path d="M32,34 Q18,38 22,50 Q28,44 35,40 Z" fill="#374151"/><ellipse cx="48" cy="34" rx="19" ry="11" fill="#8c96a4"/><path d="M62,32 Q68,20 67,11" stroke="#1f242b" stroke-width="5.5" stroke-linecap="round" fill="none"/><path d="M65,26 Q69,18 68,12" stroke="#ffffff" stroke-width="2" fill="none"/><circle cx="68" cy="10" r="4.8" fill="#1f242b"/><path d="M65,6 Q68,4 71,6" stroke="#e03131" stroke-width="2.5" fill="none"/><polygon points="72,9 86,11 72,12.5" fill="#a89f81"/>`,
     'Merikotka': `<path d="M54,33 L40,11 L23,10 L16,6 L21,13 L13,11 L20,16 L12,16 L20,20 L14,21 L22,24 L32,30 L44,34 Z" fill="#3a281c"/><path d="M48,32 L37,18 L26,17 L33,27 Z" fill="#7a5e43" opacity="0.7"/><polygon points="33,37 16,42 15,37 17,31" fill="#f8fafc" stroke="#cbd5e1" stroke-width="0.6"/><ellipse cx="49" cy="36" rx="16" ry="8" fill="#4a3321"/><path d="M60,31 Q68,29 73,32 Q72,38 63,39 Z" fill="#a88e72"/><path d="M72,31 L82,32 Q84,36 81,38 L78,36 L72,36 Z" fill="#f5c518"/><circle cx="69" cy="32.5" r="1.4" fill="#111"/><path d="M60,36 L47,60 L24,62 L14,65 L22,58 L11,59 L21,54 L11,54 L21,49 L12,48 L22,45 L16,42 L26,41 L44,35 Z" fill="#2e1f14"/><path d="M58,37 L46,58 L42,58 L53,36 Z" fill="#6b4e35" opacity="0.65"/>`,
     'Muuttohaukka': `<path d="M54,32 C40,18 22,12 8,10 C18,22 32,29 44,33 Z" fill="#2c353d"/><polygon points="34,37 6,41 8,33" fill="#37434d"/><path d="M32,38 Q55,49 78,39 L76,34 L34,34 Z" fill="#f7f9fa"/><path d="M44,39 L47,43 M52,40 L55,44 M60,39 L63,43 M68,38 L70,41" stroke="#37434d" stroke-width="1.6" stroke-linecap="round"/><path d="M32,36 C44,28 64,28 84,32 L85,37 L32,37 Z" fill="#465461"/><path d="M72,30 C77,28 83,29 86,33 L85,39 L79,43 L76,37 L72,36 Z" fill="#181c20"/><path d="M73,36 L77,36 L78,41 L73,40 Z" fill="#ffffff"/><polygon points="85,32 88,33 88,37 85,37" fill="#f5c518"/><path d="M88,33 Q95,33 95,39 Q92,37 88,37 Z" fill="#222"/><circle cx="81" cy="33.5" r="2" fill="#f5c518"/><circle cx="81.3" cy="33.5" r="1" fill="#000"/><path d="M62,36 C46,45 28,54 12,60 C24,49 38,41 50,35 Z" fill="#37434d"/>`,
     'Palokärki': `<polygon points="33,44 12,51 16,39" fill="#111111"/><ellipse cx="49" cy="38" rx="19" ry="13" fill="#181818"/><path d="M40,34 Q52,29 61,36 Q50,40 40,34 Z" fill="#262626"/><circle cx="63" cy="25" r="8.5" fill="#181818"/><path d="M55,20 Q63,13 71,20 Q64,22 55,20 Z" fill="#e02424"/><polygon points="71,23 89,25.5 71,28" fill="#cbd5e1"/><circle cx="65" cy="24.5" r="1.8" fill="#fef08a"/><circle cx="65" cy="24.5" r="0.8" fill="#000"/>`,
-    'Kalasääski': `<path d="M46,35 L29,11 L8,1 L-3,0 L8,7 L0,8 L12,13 L26,28 L39,36 Z" fill="#3b2c20"/><path d="M44,34 L31,16 L15,8 L10,8 L21,15 L36,33 Z" fill="#f1f5f9" opacity="0.88"/><circle cx="27" cy="15" r="2.8" fill="#2b1f16"/><path d="M53,34 L49,9 L60,-3 L70,-5 L61,4 L69,2 L60,10 L56,26 L56,35 Z" fill="#2b1f16"/><path d="M54,34 L51,12 L60,2 L58,14 L55,33 Z" fill="#e2e8f0" opacity="0.85"/><polygon points="36,41 13,50 18,54 38,44" fill="#4a3728"/><line x1="17" y1="49" x2="36" y2="42" stroke="#cbd5e1" stroke-width="0.9"/><ellipse cx="48" cy="39" rx="15" ry="9" transform="rotate(-18 48 39)" fill="#f8fafc"/><path d="M36,37 Q47,29 58,34 L55,39 Q46,36 36,37 Z" fill="#3b2c20"/><path d="M52,44 L63,56 L68,54 M52,44 L61,58 L65,59 M56,42 L67,53 L72,51 M56,42 L65,55 L69,56" stroke="#ca8a04" stroke-width="1.8" stroke-linecap="round" fill="none"/><circle cx="62" cy="30" r="7.5" fill="#ffffff"/><path d="M56,24 Q62,21 68,25 Z" fill="#3b2c20"/><path d="M59,29 L69,31 L59,33 Z" fill="#1c1917"/><polygon points="69,29 77,31 74,35 69,32" fill="#1e293b"/><circle cx="63.5" cy="29.5" r="1.4" fill="#facc15"/>`,
+    'Kalasääski': `<g transform="translate(1, 4) rotate(-22 48 35)"><g class="wing-flap"><path d="M55,31 L52,9 L70,3 L60,11 L65,14 L57,19 L58,31 Z" fill="#3a2818"/><path d="M55,30 L54,11 L62,10 L56,20 Z" fill="#e2e8f0"/></g><polygon points="31,35 10,42 14,50 33,39" fill="#4a3520"/><line x1="12" y1="41" x2="15.5" y2="49" stroke="#cbd5e1" stroke-width="1.3"/><ellipse cx="48" cy="35.5" rx="19" ry="7.8" fill="#ffffff"/><path d="M29,35.5 C32,27 52,26 66,31 L66,35.5 Z" fill="#3a2818"/><g class="wing-flap"><path d="M53,33 L33,8 L10,5 L23,11 L17,15 L31,17 L46,35 Z" fill="#3a2818"/><path d="M49,33 L32,11 L24,11 L44,34 Z" fill="#e2e8f0"/><circle cx="38" cy="18" r="2.7" fill="#261a0f"/></g><path d="M42,41 L56,48 M48,40 L62,47" stroke="#d6d3cb" stroke-width="2.6" stroke-linecap="round"/><path d="M54,46 Q57,44 59,49 M56,48 Q54,50 53,52 M60,45 Q63,43 65,48 M62,47 Q60,49 59,51" stroke="#18181b" stroke-width="1.6" fill="none" stroke-linecap="round"/><g transform="translate(3.5, 3) rotate(32 65 27.5)"><circle cx="65" cy="27.5" r="7.2" fill="#ffffff"/><path d="M57.8,25.5 L72.2,25.5 L71,29 L58.5,29 Z" fill="#2b1d10"/><circle cx="67.2" cy="27.2" r="1.9" fill="#eab308"/><circle cx="67.2" cy="27.2" r="0.85" fill="#000"/><path d="M72.2,26.8 Q78.5,26.8 80,32.5 Q76.5,30 72.2,30 Z" fill="#18181b"/></g></g>`,
     'Pyrstötiainen': `<polygon points="36,38 2,42 3,36" fill="#181818"/><line x1="36" y1="40" x2="4" y2="43" stroke="#ffffff" stroke-width="1.4"/><circle cx="49" cy="38" r="13.5" fill="#f8fafc"/><path d="M38,34 Q48,26 57,34 Q49,39 38,34 Z" fill="#d99b9b"/><path d="M41,33 Q49,29 55,34 Z" fill="#181818"/><circle cx="61" cy="31" r="8.5" fill="#ffffff"/><path d="M55,24 Q61,21 67,25" stroke="#181818" stroke-width="2.2" fill="none"/><polygon points="69,30 74,31 69,32.5" fill="#222"/><circle cx="62.5" cy="30.5" r="1.5" fill="#000"/>`,
     'Metso': `<path d="M35,38 L10,22 Q6,36 12,50 L35,42 Z" fill="#1c2421"/><path d="M13,27 L25,35 M11,36 L25,38 M13,45 L25,41" stroke="#64748b" stroke-width="1.3"/><ellipse cx="48" cy="40" rx="20" ry="14" fill="#29302c"/><path d="M36,37 Q48,30 58,38 Q48,43 36,37 Z" fill="#5c3d28"/><path d="M44,44 Q54,48 61,41" stroke="#14532d" stroke-width="3.5" fill="none"/><path d="M58,35 L64,21 L70,23 L65,38 Z" fill="#1f2924"/><circle cx="67" cy="21" r="7.5" fill="#1f2924"/><path d="M63,16 Q67,13 71,16" stroke="#dc2626" stroke-width="2.4" fill="none"/><polygon points="73,20 83,22 73,24.5" fill="#f5f5f4"/><circle cx="68" cy="20" r="1.4" fill="#000"/>`,
-    'Korppi': `<line x1="46" y1="49" x2="44" y2="62" stroke="#111317" stroke-width="2.4"/><line x1="54" y1="49" x2="56" y2="62" stroke="#111317" stroke-width="2.4"/><polygon points="34,40 8,47 11,34" fill="#0f1115"/><ellipse cx="49" cy="38" rx="20" ry="12.5" fill="#181b20"/><path d="M36,34 Q52,29 63,37 Q50,42 36,34 Z" fill="#2d333d" opacity="0.75"/><circle cx="66" cy="28" r="9" fill="#181b20"/><path d="M62,33 L68,38 L71,33 Z" fill="#111317"/><polygon points="74,25 91,29 74,33" fill="#1f242b"/><circle cx="68.5" cy="27" r="1.5" fill="#e2e8f0"/>`,
+    'Korppi': `<line x1="46" y1="49" x2="44" y2="62" stroke="#111317" stroke-width="2.3"/><line x1="53" y1="49" x2="55" y2="62" stroke="#111317" stroke-width="2.3"/><polygon points="36,44 9,60 15,50 40,39" fill="#0f1115"/><path d="M56,24 C63,24 67,31 63,40 C58,49 48,52 38,47 L28,43 L44,29 Z" fill="#181b20"/><path d="M53,29 C46,32 37,39 26,48 L36,48 C46,44 54,38 57,32 Z" fill="#2b313b" opacity="0.85"/><path d="M56,27 L60,18 L68,20 L65,31 Z" fill="#181b20"/><circle cx="64" cy="19" r="7.5" fill="#181b20"/><path d="M71,16 Q83,16 89,21.5 L71,22.5 Z" fill="#1f242b"/><circle cx="66" cy="18" r="1.4" fill="#e2e8f0"/>`,
     'Tervapääsky': `<path d="M54,34 C38,14 20,7 6,6 C17,19 31,28 45,34 Z" fill="#261e1b"/><polygon points="34,37 11,34 21,38 11,42" fill="#261e1b"/><ellipse cx="50" cy="37" rx="18" ry="8.5" fill="#332824"/><circle cx="66" cy="33" r="6.5" fill="#332824"/><ellipse cx="68" cy="35.5" rx="4" ry="2.2" fill="#e7e5e4"/><polygon points="72,32 78,33.5 72,34.5" fill="#1c1917"/><circle cx="67.5" cy="32.5" r="1.3" fill="#000"/><path d="M60,37 C45,48 28,58 12,64 C24,52 38,43 50,36 Z" fill="#1f1815"/>`,
-    'Töyhtöhyyppä': `<line x1="47" y1="47" x2="45" y2="62" stroke="#9f5858" stroke-width="1.8"/><line x1="52" y1="47" x2="54" y2="62" stroke="#9f5858" stroke-width="1.8"/><polygon points="34,39 16,42 18,35" fill="#181818"/><ellipse cx="49" cy="38" rx="18" ry="11.5" fill="#27472b"/><path d="M36,41 Q50,48 63,39 L59,35 L36,37 Z" fill="#ffffff"/><path d="M56,31 Q63,33 64,40 Q56,42 53,36 Z" fill="#181818"/><circle cx="63" cy="26" r="7.5" fill="#ffffff"/><path d="M58,20 Q46,12 40,15 Q48,18 56,22 Z" fill="#181818"/><polygon points="70,25 79,26.5 70,28" fill="#222"/><circle cx="64.5" cy="25.5" r="1.4" fill="#000"/>`,
+    'Töyhtöhyyppä': `<line x1="47" y1="47" x2="45" y2="62" stroke="#9f5858" stroke-width="1.8"/><line x1="52" y1="47" x2="54" y2="62" stroke="#9f5858" stroke-width="1.8"/><path d="M35,41 C42,50 56,50 63,41 L57,38 L37,39 Z" fill="#ffffff"/><path d="M32,37 C37,26 52,25 63,34 L63,40 C51,43 39,42 33,40 L15,43 L16,38 Z" fill="#27472b"/><polygon points="15,43 22,41.6 22,38.4 16,38" fill="#181818"/><circle cx="63" cy="26" r="7.8" fill="#ffffff"/><path d="M56,22 Q63,16 70,22 L70,39 Q62,45 53,39 Q55,32 66,30 L66,23 Z" fill="#181818"/><path d="M58,19 Q47,10 40,13 Q48,16 56,21 Z" fill="#181818"/><polygon points="70,25 79,26.5 70,28" fill="#222"/><circle cx="63.8" cy="25.2" r="1.5" fill="#111111"/>`,
     'Tavi': `<polygon points="34,40 16,43 18,36" fill="#5c4d3c"/><ellipse cx="48" cy="39" rx="18" ry="11" fill="#8c8881"/><ellipse cx="45" cy="37" rx="9" ry="4" fill="#a8a29e" stroke="#f8fafc" stroke-width="1.2"/><path d="M57,33 Q63,35 63,40 L56,40 Z" fill="#d6cbb8"/><circle cx="64" cy="27" r="7.5" fill="#85341d"/><path d="M60,25 Q66,24 70,28 Q65,30 59,28 Z" fill="#15803d" stroke="#fde047" stroke-width="0.8"/><polygon points="71,26 81,27.5 71,29" fill="#292524"/><circle cx="65.5" cy="26" r="1.3" fill="#000"/>`,
     'Punarinta': `<line x1="47" y1="48" x2="45" y2="60" stroke="#5c4d3c" stroke-width="1.6"/><line x1="52" y1="48" x2="54" y2="60" stroke="#5c4d3c" stroke-width="1.6"/><polygon points="34,40 15,43 17,36" fill="#6e5a44"/><ellipse cx="48" cy="38" rx="17" ry="12.5" fill="#7c664e"/><path d="M40,42 Q52,48 63,39 L59,35 L40,37 Z" fill="#f5f5f4"/><path d="M51,24 Q65,24 67,38 Q56,42 49,33 Z" fill="#ea580c"/><circle cx="62" cy="27" r="8" fill="#7c664e"/><path d="M57,24 Q66,24 68,34 Q60,36 56,29 Z" fill="#ea580c"/><polygon points="70,26 78,27.5 70,29" fill="#292524"/><circle cx="64" cy="26.5" r="1.5" fill="#000"/>`,
     'Keltavästäräkki': `<line x1="47" y1="48" x2="45" y2="61" stroke="#222" stroke-width="1.6"/><line x1="52" y1="48" x2="54" y2="61" stroke="#222" stroke-width="1.6"/><polygon points="34,39 6,42 7,36" fill="#27272a"/><line x1="34" y1="41" x2="8" y2="43" stroke="#fef08a" stroke-width="1.2"/><ellipse cx="48" cy="38" rx="16" ry="10.5" fill="#6b8e23"/><path d="M35,40 Q50,48 64,39 L60,34 L35,36 Z" fill="#facc15"/><circle cx="62" cy="27" r="7.5" fill="#64748b"/><path d="M56,23 Q63,21 68,24" stroke="#fef08a" stroke-width="1.6" fill="none"/><polygon points="69,26 78,27.5 69,29" fill="#222"/><circle cx="63.5" cy="26.5" r="1.4" fill="#000"/>`,
     'Pikkutikka': `<polygon points="35,42 18,48 21,39" fill="#181818"/><ellipse cx="49" cy="38" rx="16" ry="11.5" fill="#181818"/><path d="M36,34 L57,34 M35,37 L58,37 M37,40 L56,40" stroke="#f8fafc" stroke-width="1.8"/><path d="M39,43 Q52,48 63,38 L58,35 L38,39 Z" fill="#f5f5f4"/><circle cx="63" cy="28" r="8" fill="#ffffff"/><path d="M56,22 Q63,17 69,23 Z" fill="#dc2626"/><path d="M58,31 L66,34" stroke="#181818" stroke-width="1.6"/><polygon points="70,26 81,28 70,29.5" fill="#475569"/><circle cx="64.5" cy="27" r="1.4" fill="#000"/>`,
     'Käki': `<polygon points="34,39 2,44 4,35" fill="#64748b"/><path d="M10,39 L13,39 M18,38 L21,38 M26,38 L29,38" stroke="#f8fafc" stroke-width="1.5"/><ellipse cx="49" cy="37" rx="19" ry="10.5" fill="#64748b"/><path d="M36,40 Q52,47 64,39 L60,35 L36,37 Z" fill="#f1f5f9"/><path d="M40,38 L40,43 M45,38 L45,44 M50,38 L50,44 M55,38 L55,43" stroke="#334155" stroke-width="1.5"/><circle cx="65" cy="28" r="8" fill="#64748b"/><polygon points="72,27 83,28.5 72,30.5" fill="#475569"/><circle cx="66.5" cy="27" r="1.7" fill="#facc15"/><circle cx="66.5" cy="27" r="0.8" fill="#000"/>`,
     'Taivaanvuohi': `<polygon points="34,38 16,42 18,35" fill="#b45309"/><ellipse cx="48" cy="37" rx="18" ry="10.5" fill="#78553a"/><path d="M35,34 L56,32 M36,37 L57,36" stroke="#fde68a" stroke-width="1.8"/><path d="M38,41 Q50,46 62,39 L58,36 L38,38 Z" fill="#fef3c7"/><circle cx="63" cy="28" r="7.5" fill="#78553a"/><path d="M57,23 Q63,21 68,24" stroke="#fde68a" stroke-width="1.8" fill="none"/><polygon points="70,27 95,29.5 70,30.5" fill="#44403c"/><circle cx="64.5" cy="27" r="1.4" fill="#000"/>`,
-    'Nuolihaukka': `<path d="M56,34 L42,16 L24,6 L14,4 L26,15 L38,27 L47,35 Z" fill="#27303f"/><path d="M48,33 L37,20 L27,13 L35,25 Z" fill="#94a3b8" opacity="0.65"/><polygon points="33,39 10,43 11,36" fill="#334155"/><ellipse cx="50" cy="38" rx="19" ry="8" fill="#f8fafc"/><path d="M34,35 Q50,29 66,34 Z" fill="#27303f"/><path d="M42,38 L47,42 M48,39 L53,43 M54,38 L59,42" stroke="#1e293b" stroke-width="1.6"/><ellipse cx="38" cy="41" rx="6" ry="2.8" fill="#dc2626"/><circle cx="68" cy="34" r="6.8" fill="#1e293b"/><ellipse cx="69.5" cy="36.5" rx="4" ry="2.6" fill="#ffffff"/><path d="M67,35 L69,40 L71,35 Z" fill="#0f172a"/><path d="M74,32.5 Q82,32.5 83,38.5 Q80,36.5 74,36.5 Z" fill="#334155"/><circle cx="69.5" cy="33.5" r="1.4" fill="#facc15"/><path d="M58,38 L44,56 L26,65 L17,67 L29,57 L41,45 L50,37 Z" fill="#1e293b"/>`,
-    'Kanahaukka': `<path d="M54,34 C46,16 32,12 21,17 C16,20 22,29 36,35 Z" fill="#57534e"/><path d="M46,33 C39,20 30,17 24,20 C27,26 34,31 42,34 Z" fill="#d6d3d1" opacity="0.7"/><polygon points="34,39 4,45 6,36" fill="#57534e"/><line x1="12" y1="36" x2="12" y2="43" stroke="#1c1917" stroke-width="1.8"/><line x1="19" y1="36" x2="19" y2="42" stroke="#1c1917" stroke-width="1.8"/><line x1="26" y1="36" x2="26" y2="41" stroke="#1c1917" stroke-width="1.8"/><ellipse cx="50" cy="38" rx="20" ry="9.5" fill="#f5f5f4"/><path d="M33,35 Q50,29 67,35 Z" fill="#57534e"/><path d="M40,38 L45,42 M46,39 L51,43 M52,39 L57,43 M58,38 L62,42" stroke="#78350f" stroke-width="1.5"/><circle cx="69" cy="34" r="6.8" fill="#57534e"/><path d="M63,30.5 Q69,29 74,31.5" stroke="#ffffff" stroke-width="2" fill="none"/><path d="M75,32.5 Q84,32.5 85,39.5 Q81.5,37 75,37 Z" fill="#1c1917"/><circle cx="70.5" cy="33.5" r="1.7" fill="#facc15"/><circle cx="70.5" cy="33.5" r="0.8" fill="#000"/><path d="M58,38 L47,51 L35,51 L47,38 Z" fill="#44403c" opacity="0.85"/>`,
-    'Helmipöllö': `<ellipse cx="50" cy="41" rx="17" ry="17" fill="#7c5836"/><path d="M40,36 Q45,42 41,47 M50,35 Q54,42 50,48 M58,37 Q62,43 58,48" stroke="#f8fafc" stroke-width="2.2" stroke-linecap="round" fill="none"/><circle cx="50" cy="24" r="12.5" fill="#7c5836"/><circle cx="45" cy="24" r="6.2" fill="#f1f5f9" stroke="#3b2818" stroke-width="1.5"/><circle cx="55" cy="24" r="6.2" fill="#f1f5f9" stroke="#3b2818" stroke-width="1.5"/><circle cx="45" cy="24" r="3.1" fill="#fde047"/><circle cx="45" cy="24" r="1.3" fill="#000"/><circle cx="55" cy="24" r="3.1" fill="#fde047"/><circle cx="55" cy="24" r="1.3" fill="#000"/><polygon points="48.5,26.5 51.5,26.5 50,31" fill="#facc15"/>`,
-    'Kaulushaikara': `<line x1="46" y1="47" x2="43" y2="63" stroke="#65a30d" stroke-width="2.3"/><line x1="52" y1="47" x2="55" y2="63" stroke="#65a30d" stroke-width="2.3"/><ellipse cx="47" cy="40" rx="20" ry="13" transform="rotate(-10 47 40)" fill="#b89358"/><path d="M33,38 L56,33 M35,42 L58,37 M38,46 L59,41" stroke="#452710" stroke-width="2" stroke-linecap="round"/><path d="M55,36 Q63,31 66,26" stroke="#c7a368" stroke-width="11" stroke-linecap="round" fill="none"/><path d="M57,39 L64,31 M60,41 L67,33" stroke="#452710" stroke-width="1.8"/><circle cx="67" cy="25" r="6.5" fill="#c7a368"/><path d="M61,21 Q67,18 72,21 Z" fill="#1c1917"/><path d="M65,28 L71,32" stroke="#1c1917" stroke-width="2"/><polygon points="72,23 91,19 73,27" fill="#a3a322"/><circle cx="68.5" cy="24" r="1.5" fill="#fde047"/>`,
+    'Nuolihaukka': `<g class="wing-flap"><path d="M54,32 C56,22 48,13 33,5 C38,16 42,24 44,33 Z" fill="#27313d"/></g><polygon points="34,34 11,36 12,41 34,39" fill="#27313d"/><path d="M32,35 C37,28 53,27 65,30 L65,36 L32,37 Z" fill="#27313d"/><path d="M32,36.5 C39,43 56,43 65,36 Z" fill="#f5f0e6"/><path d="M33,36.8 C38,41.5 44,41.5 47,37.2 Z" fill="#9a3412"/><line x1="49" y1="36.8" x2="55" y2="39.5" stroke="#27313d" stroke-width="1.3" stroke-linecap="round"/><line x1="53" y1="36.2" x2="60" y2="38.5" stroke="#27313d" stroke-width="1.3" stroke-linecap="round"/><line x1="48" y1="39.2" x2="54" y2="40.8" stroke="#27313d" stroke-width="1.2" stroke-linecap="round"/><g class="wing-flap"><path d="M55,34 C59,43 50,53 33,61 C39,50 43,42 45,34 Z" fill="#1e293b"/></g><path d="M60,27.5 C65,24.5 72,25.5 74.5,30 C74.5,34.5 69.5,36.5 63,36 L59,34 Z" fill="#f5f0e6"/><path d="M60,27.5 C65,24.5 72,25.5 74.5,30 L69,30.5 L67.5,35.5 L65.5,35.5 L66,30.5 L61.5,31 Z" fill="#1e293b"/><circle cx="69.5" cy="28.6" r="1.5" fill="#eab308"/><circle cx="69.5" cy="28.6" r="0.7" fill="#000"/><path d="M74.5,29 Q79.5,29.2 80.5,34 Q77.5,31.8 74.2,31.8 Z" fill="#1e293b"/>`,
+    'Kanahaukka': `<g class="wing-flap"><path d="M55,31 C49,17 36,10 19,12 C27,21 36,28 45,33 Z" fill="#4b5563"/></g><polygon points="33,37 11,43 13,34 33,33" fill="#4b5563"/><line x1="16" y1="34" x2="16" y2="42" stroke="#18181b" stroke-width="2"/><line x1="22" y1="33.5" x2="22" y2="40.5" stroke="#18181b" stroke-width="2"/><line x1="28" y1="33" x2="28" y2="39" stroke="#18181b" stroke-width="2"/><path d="M31,35.5 C34,27 52,25 69,27.5 L69,34.5 L31,35.5 Z" fill="#4b5563"/><path d="M31,35.5 C38,44 59,44 68,34.5 Z" fill="#f3f4f6"/><line x1="37" y1="36.2" x2="37" y2="39.5" stroke="#3f3f46" stroke-width="1.3"/><line x1="42" y1="36.2" x2="42" y2="41" stroke="#3f3f46" stroke-width="1.3"/><line x1="59" y1="35.8" x2="59" y2="41" stroke="#3f3f46" stroke-width="1.3"/><line x1="63" y1="35.5" x2="63" y2="39.5" stroke="#3f3f46" stroke-width="1.3"/><g class="wing-flap"><path d="M58,33 C52,44 43,51 32,53 C36,44 43,38 49,33 Z" fill="#52525b"/></g><path d="M58,26.5 C64,23.5 72,24 75.5,28.5 C76,33 71,35.5 64,35.5 L57,34 Z" fill="#4b5563"/><path d="M62,27.2 Q67.5,25.5 73,27.4" stroke="#f8fafc" stroke-width="1.3" fill="none" stroke-linecap="round"/><path d="M75,27.5 Q78.5,27.5 79.5,29.5 L74.5,31 Z" fill="#eab308"/><path d="M78.5,28.2 Q82,29 82.8,33.5 Q80,31 78,30.5 Z" fill="#18181b"/><circle cx="70.5" cy="28.6" r="2.1" fill="#eab308"/><circle cx="70.5" cy="28.6" r="0.95" fill="#000"/>`,
+    'Helmipöllö': `<polygon points="56,50 67,62 72,58 63,46" fill="#473323"/><ellipse cx="47" cy="41" rx="13.5" ry="15.5" transform="rotate(-18 47 41)" fill="#f3ede2"/><path d="M39,37 L41,46 M43,40 L45,49" stroke="#7c583c" stroke-width="1.5" stroke-linecap="round"/><path d="M43,27 C53,26 62,35 66,53 L55,54 C48,48 41,41 39,32 Z" fill="#5c4028"/><path d="M47,30 C55,30 61,39 65,53 L56,52 C51,46 46,39 47,30 Z" fill="#4a321e"/><g fill="#f8fafc" opacity="0.92"><ellipse cx="47" cy="34" rx="1.6" ry="1.1" transform="rotate(-20 47 34)"/><ellipse cx="52" cy="36" rx="1.7" ry="1.1" transform="rotate(-20 52 36)"/><ellipse cx="49" cy="39" rx="1.6" ry="1.1" transform="rotate(-20 49 39)"/><ellipse cx="55" cy="40" rx="1.7" ry="1.1" transform="rotate(-20 55 40)"/><ellipse cx="52" cy="44" rx="1.6" ry="1.1" transform="rotate(-20 52 44)"/><ellipse cx="58" cy="45" rx="1.7" ry="1.1" transform="rotate(-20 58 45)"/><ellipse cx="56" cy="49" rx="1.5" ry="1" transform="rotate(-20 56 49)"/></g><path d="M44,53 L42,57 M49,53 L48,57" stroke="#292524" stroke-width="1.8" stroke-linecap="round"/><path d="M32.5,23 C32.5,16.5 38.5,14 45,15.5 C51.5,14 57.5,16.5 57.5,23 C57.5,28.5 52.5,31.5 45,31.5 C37.5,31.5 32.5,28.5 32.5,23 Z" fill="#4a321e"/><circle cx="41" cy="16.5" r="0.8" fill="#fff"/><circle cx="45" cy="16.8" r="0.8" fill="#fff"/><circle cx="49" cy="16.5" r="0.8" fill="#fff"/><circle cx="43" cy="18" r="0.8" fill="#fff"/><circle cx="47" cy="18" r="0.8" fill="#fff"/><path d="M35,20 C35,16.5 43,16.5 45,20 C47,16.5 55,16.5 55,20 C56,25.5 52,30 45,30 C38,30 34,25.5 35,20 Z" fill="#dcd7ce" stroke="#291d14" stroke-width="1.5"/><path d="M39,21.5 L43,23 M51,21.5 L47,23" stroke="#291d14" stroke-width="1.4" stroke-linecap="round"/><circle cx="40.5" cy="23" r="2.7" fill="#facc15" stroke="#1c1917" stroke-width="0.8"/><circle cx="40.5" cy="23" r="1.2" fill="#000"/><circle cx="49.5" cy="23" r="2.7" fill="#facc15" stroke="#1c1917" stroke-width="0.8"/><circle cx="49.5" cy="23" r="1.2" fill="#000"/><polygon points="44,24.5 46,24.5 45,28" fill="#a8a29e"/>`,
+    'Kaulushaikara': `<line x1="39" y1="46" x2="36" y2="63" stroke="#789c2e" stroke-width="2.4"/><line x1="46" y1="45" x2="47" y2="63" stroke="#789c2e" stroke-width="2.4"/><path d="M26,48 C29,34 40,26 52,25 C55,21 57,15 59,11 L65,13 C64,19 62,25 58,32 C55,44 43,53 26,48 Z" fill="#c59b5f"/><path d="M30,44 C34,34 43,29 51,29 C50,38 42,45 30,44 Z" fill="#b38749"/><line x1="33" y1="41" x2="47" y2="31" stroke="#362211" stroke-width="1.8" stroke-linecap="round"/><line x1="36" y1="43" x2="49" y2="34" stroke="#362211" stroke-width="1.6" stroke-linecap="round"/><line x1="40" y1="44" x2="50" y2="37" stroke="#362211" stroke-width="1.5" stroke-linecap="round"/><line x1="56" y1="21" x2="51" y2="35" stroke="#4a2e16" stroke-width="1.4" stroke-linecap="round"/><line x1="59" y1="22" x2="54" y2="36" stroke="#4a2e16" stroke-width="1.4" stroke-linecap="round"/><path d="M58.5,11 Q62,9 65,11.5 L61,12.5 Z" fill="#1c1917"/><line x1="60.5" y1="14.5" x2="57.5" y2="19.5" stroke="#1c1917" stroke-width="1.6" stroke-linecap="round"/><polygon points="64.5,10.5 79,5.5 64.5,13.5" fill="#9ca832"/><circle cx="62" cy="12" r="1.3" fill="#eab308"/><circle cx="62" cy="12" r="0.6" fill="#000"/>`,
     'Tunturipöllö': `<path d="M52,33 L32,12 L15,15 L34,35 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="0.8"/><path d="M24,16 L28,16 M20,21 L24,21 M30,22 L34,22" stroke="#1e293b" stroke-width="2" stroke-linecap="round"/><ellipse cx="49" cy="38" rx="20" ry="12" fill="#ffffff"/><path d="M36,36 L40,36 M44,39 L48,39 M52,35 L56,35 M40,42 L44,42" stroke="#1e293b" stroke-width="2" stroke-linecap="round"/><circle cx="66" cy="29" r="9.5" fill="#ffffff"/><polygon points="74,28 81,30 78,33 74,31" fill="#1e293b"/><circle cx="68.5" cy="28" r="2.2" fill="#facc15"/><circle cx="68.5" cy="28" r="1" fill="#000"/><path d="M58,36 L38,58 L20,55 L40,35 Z" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.8"/><path d="M30,48 L34,48 M26,53 L30,53" stroke="#1e293b" stroke-width="2" stroke-linecap="round"/>`,
     'Kuningaskalastaja': `<polygon points="36,39 24,41 25,36" fill="#0284c7"/><ellipse cx="48" cy="38" rx="16" ry="11.5" fill="#ea580c"/><path d="M34,34 Q48,26 62,33 Q50,38 34,34 Z" fill="#06b6d4"/><line x1="39" y1="33" x2="54" y2="33" stroke="#67e8f9" stroke-width="2"/><circle cx="62" cy="28" r="8" fill="#0284c7"/><ellipse cx="57" cy="29" rx="3" ry="2" fill="#ffffff"/><ellipse cx="62" cy="30" rx="2.5" ry="1.8" fill="#ea580c"/><polygon points="69,26 89,28 69,30.5" fill="#1e293b"/><circle cx="63.5" cy="26.5" r="1.5" fill="#000"/>`,
     'Mandariinisorsa': `<polygon points="33,40 16,43 18,36" fill="#78350f"/><ellipse cx="48" cy="39" rx="18" ry="11" fill="#9a3412"/><path d="M32,37 L38,24 L45,36 Z" fill="#f97316" stroke="#fff" stroke-width="1.2"/><path d="M36,41 Q50,47 62,40 L58,37 L36,38 Z" fill="#f8fafc"/><path d="M56,33 Q64,35 64,41 L55,41 Z" fill="#7f1d1d"/><circle cx="64" cy="27" r="8" fill="#15803d"/><path d="M58,21 Q48,18 44,23 Q52,25 59,25 Z" fill="#ea580c"/><ellipse cx="65" cy="26" rx="5.5" ry="2.8" fill="#ffffff"/><polygon points="71,26 81,27.5 71,29" fill="#e11d48"/><circle cx="65.5" cy="25.5" r="1.3" fill="#000"/>`,
@@ -1630,6 +1634,16 @@ function renderGrid(){
       } else {
         d.textContent = label;
       }
+} else if(name === 'Gaudian retkikurssi'){
+  d.className = 'cell egg-entry';
+  const label = `${idx + 1}. Toivoa on! :)`;
+  if(lastLoggedBird === 'Gaudian retkikurssi'){
+    lastLoggedBird = '';
+    let ci = 0;
+    const tt = setInterval(()=>{ ci++; d.textContent = label.slice(0, ci); if(ci >= label.length) clearInterval(tt); }, 42);
+  } else {
+    d.textContent = label;
+  }
     } else {
       const count = sight[name] || 1;
       d.className = 'cell';
@@ -1912,7 +1926,7 @@ function scheduleNext(id, customDelay){
 function reset(){
   gameId++;
   const id = gameId;
-  paused = false; canCloseBook = false; nextSpawns = [];
+paused = false; canCloseBook = false; pendingFilmSound = false; nextSpawns = [];
   startAmbience();
   setMenuMusic(false);
 
@@ -1923,6 +1937,12 @@ tripDate = `${summerDay.getDate()}.${summerDay.getMonth() + 1}.${summerDay.getFu
   for(let i=0; i<3; i++) scheduleNext(id);
   setTimeout(()=>{ if(running && id === gameId) playOwlHoot(); }, DUR * (0.72 + Math.random() * 0.04));
   if(boatState && boatState.el) boatState.el.remove();
+if(hikersState && hikersState.el) hikersState.el.remove();
+hikersState = null; hikersActive = false; hikersPhotographed = false;
+if(Math.random() < 0.1){
+  const hikersStart = 22000 + Math.random() * 135000;
+  setTimeout(()=>{ if(running && id === gameId) triggerHikersEvent(id); }, hikersStart);
+}
   boatState = null; boatActive = false; boatPhotographed = false; stopBoatAudio(0.2);
   // Easter egg: ~22 % todennäköisyys (n. kerran 4-5 kierroksessa)
 if(Math.random() < 0.22){
@@ -2352,6 +2372,29 @@ setInterval(()=>{
   b.el.style.left=b.x+'px';
   b.el.style.top=b.y+'px';
 });
+  if(hikersState && running){
+    const w = game.clientWidth;
+    hikersState.x += hikersState.dir * 3.1;
+    const stepBob = Math.abs(Math.sin(now * 16)) * 2.4;
+    hikersState.inner.style.transform = `scaleX(${hikersState.dir})`;
+    hikersState.el.style.left = hikersState.x + 'px';
+    hikersState.el.style.top = (hikersState.y - stepBob) + 'px';
+
+    // Kallion takapuoli (kallion leveys ruudulla on ~32 % – 68 %)
+    const isBehindRock = (hikersState.x > w * 0.325 && hikersState.x < w * 0.675);
+    hikersState.behindRock = isBehindRock;
+    hikersState.el.style.opacity = isBehindRock ? '0' : '1';
+
+    if(Date.now() - hikersState.lastChatter > 5500){
+      hikersState.lastChatter = Date.now();
+      playHikerChatter();
+    }
+    if(hikersState.x <= hikersState.endX){
+      hikersState.el.remove();
+      hikersState = null;
+      hikersActive = false;
+    }
+  }
 if(boatState && running){
     const w = game.clientWidth, h = game.clientHeight;
     const cx = w * 0.38, cy = h * 0.78, rx = w * 0.13, ry = h * 0.085;
@@ -2464,7 +2507,7 @@ const g = document.getElementById('skyGrad'); if(g) g.dataset.phase = '';
               </p>
             </div>
             <div style="border-top:1px solid #c7b69c;margin-top:14px;padding-top:10px;text-align:center;font-family:Arial,sans-serif;font-size:13px;color:#44403c;">
-              Paina <kbd style="background:#e3d6be;border:1px solid #9e8669;border-radius:3px;padding:2px 7px;font-family:monospace;color:#1c1917;font-weight:bold;">SPACE</kbd> siirtyäksesi retkipäiväkirjaan
+              Paina <kbd style="background:#e3d6be;border:1px solid #9e8669;border-radius:3px;padding:2px 7px;font-family:monospace;color:#1c1917;font-weight:bold;">ENTER</kbd> siirtyäksesi retkipäiväkirjaan
             </div>
           </div>`;
           setTimeout(()=>{ readingNews = true; }, 1200);
@@ -2484,6 +2527,7 @@ if(rem>0){let dur=(filmShots===0&&filmEl.textContent.includes('vaihtuu'))?CB:CA;
 
 
 function renderAlbumView(){
+window.albumFoundList = [];
   const roundFound = order.filter(n => sight[n]);
   const foundList = order.filter(n => sessionAlbum[n]);
 
@@ -2501,11 +2545,14 @@ function renderAlbumView(){
   const groupsHtml = TAXONOMY.map(g => {
     const groupFound = g.species.filter(n => sessionAlbum[n]).length;
     const cards = g.species.map(n => {
-      if(sessionAlbum[n]){
-        const roundCls = sight[n] ? ' this-round' : '';
-        const newBadge = newThisRound.has(n) ? '<span class="scrap-badge">UUSI</span>' : '';
-        return `<div class="scrap-card${roundCls}">${newBadge}${getBirdSVG(n, true)}<div class="scrap-name">${n}</div><div class="scrap-meta">×${sessionAlbum[n]}</div></div>`;
-      }
+if(sessionAlbum[n]){
+  const idx = window.albumFoundList.length;
+  window.albumFoundList.push(n);
+  const roundCls = sight[n] ? ' this-round' : '';
+  const selCls = (idx === albumCursor) ? ' selected' : '';
+  const newBadge = newThisRound.has(n) ? '<span class="scrap-badge">UUSI</span>' : '';
+return `<div class="scrap-card${roundCls}${selCls}" data-album-idx="${idx}">${newBadge}${getBirdSVG(n, true)}<div class="scrap-name">${n}</div><div class="scrap-meta">×${sessionAlbum[n]}</div></div>`;
+}
       return `<div class="scrap-empty"></div>`;
     }).join('');
     return `<div class="album-group"><div class="album-group-title"><span>${g.title}</span><span>${groupFound} / ${g.species.length}</span></div><div class="album-grid">${cards}</div></div>`;
@@ -2521,12 +2568,17 @@ function renderAlbumView(){
   panel.innerHTML = `<h2 style="margin:0 0 6px;">${headerTitle}</h2>
     ${scoreHtml}
     <div class="album-wrap">${groupsHtml}</div>
-    <div style="position:relative;display:flex;justify-content:center;align-items:center;margin-top:10px;min-height:24px;">
-      <span style="color:#fff;font-size:15px;font-weight:bold;letter-spacing:0.3px;">Paina <kbd style="background:#2d5920;border:1px solid #4f8c3b;border-radius:4px;padding:2px 8px;font-family:monospace;color:#fff;">SPACE</kbd> ${startLabel}</span>
+${window.albumFoundList.length > 0
+  ? `<div style="position:relative;display:flex;justify-content:center;align-items:center;margin-top:10px;min-height:24px;">
+      <span style="color:#fff;font-size:14px;font-weight:bold;letter-spacing:0.3px;">Nuolinäppäimet: valitse lintu · <kbd style="background:#333;border:1px solid #666;border-radius:4px;padding:2px 7px;font-family:monospace;color:#facc15;">SPACE</kbd> avaa lintukirja · <kbd style="background:#2d5920;border:1px solid #4f8c3b;border-radius:4px;padding:2px 8px;font-family:monospace;color:#fff;">ENTER</kbd> ${startLabel}</span>
       <span style="position:absolute;right:2px;bottom:0;color:#78716c;font-size:11px;">Aloita uusi leikekirja <kbd style="background:#292524;border:1px solid #44403c;border-radius:3px;padding:1px 5px;font-family:monospace;color:#a8a29e;">R</kbd></span>
-    </div>`;
-
+    </div>`
+  : `<div style="position:relative;display:flex;justify-content:center;align-items:center;margin-top:10px;min-height:24px;">
+      <span style="color:#fff;font-size:15px;font-weight:bold;letter-spacing:0.3px;">Paina <kbd style="background:#2d5920;border:1px solid #4f8c3b;border-radius:4px;padding:2px 8px;font-family:monospace;color:#fff;">ENTER</kbd> ${startLabel}</span>
+    </div>`
+}`;
 }
+
 const BIRD_GUIDE = {
   'Helmipöllö': { sci:'Aegolius funereus', iucn:'NT', pairs:'n. 6 000–12 000 paria', len:'24–26 cm', span:'54–62 cm', desc:'Helmipöllön kallo on epäsymmetrinen: sen korva-aukot ovat eri korkeudella, minkä ansiosta se paikantaa pikkujyrsijät paksunkin lumikerroksen alta täysin kuulon varassa. Hyvinä myyrävuosina koiras voi houkutella jopa useita naaraita eri pönttöihin.' },
   'Hippiäinen': { sci:'Regulus regulus', iucn:'LC', pairs:'n. 450 000–900 000 paria', len:'8,5–9,5 cm', span:'13,5–15,5 cm', desc:'Hippiäinen on Euroopan pienin lintu ja painaa vain noin 5–6 grammaa, eli suunnilleen saman verran kuin yksi 20 sentin kolikko. Kylmänä talviyönä parven linnut painautuvat tiiviisti kylki kylkeen oksalle säästääkseen lämpöä.' },
@@ -2584,14 +2636,17 @@ const IUCN_NAMES = { LC:'Elinvoimainen laji', NT:'Silmälläpidettävä laji', V
 
 const BREEDING_MAP = {
   'Merikotka':'coast',
+  'Punajalkaviklo':'coastNorth',
   'Kuningaskalastaja':'southWest',
   'Satakieli':'southEast','Kuhankeittäjä':'southEast',
-  'Naakka':'south','Fasaani':'south','Huuhkaja':'south','Nuolihaukka':'south',
-  'Mustarastas':'southCentral','Harakka':'southCentral','Silkkiuikku':'southCentral','Kaulushaikara':'southCentral',
-  'Pikkutikka':'southCentral','Kehrääjä':'southCentral','Pyrstötiainen':'southCentral','Helmipöllö':'southCentral',
-  'Töyhtöhyyppä':'southCentral','Naurulokki':'southCentral','Kalatiira':'southCentral','Närhi':'southCentral',
-  'Leppälintu':'southCentral','Käki':'southCentral','Palokärki':'southCentral','Puukiipijä':'southCentral','Pyy':'southCentral',
-  'Tunturipöllö':'north','Koskikara':'north','Tilhi':'north',
+  'Naakka':'south','Fasaani':'south',
+  'Huuhkaja':'southCentral','Nuolihaukka':'southCentral','Mustarastas':'southCentral','Harakka':'southCentral',
+  'Silkkiuikku':'southCentral','Kaulushaikara':'southCentral','Kehrääjä':'southCentral',
+  'Pyrstötiainen':'southCentral','Töyhtöhyyppä':'southCentral','Naurulokki':'southCentral',
+  'Kalatiira':'southCentral','Närhi':'southCentral','Pyy':'southCentral',
+  'Kanahaukka':'noNorth','Kalasääski':'noNorth','Metso':'noNorth','Pikkutikka':'noNorth',
+  'Helmipöllö':'noNorth','Palokärki':'noNorth','Puukiipijä':'noNorth','Hippiäinen':'noNorth',
+  'Tunturipöllö':'north','Koskikara':'north','Tilhi':'north','Muuttohaukka':'north',
   'Mandariinisorsa':'none'
 };
 
@@ -2600,21 +2655,25 @@ function getFinlandMapSVG(name){
   const finlandPath = "M46,8 L55,6 L62,14 L66,24 L60,34 L67,44 L63,56 L72,68 L78,86 L84,104 L76,120 L62,132 L45,138 L30,136 L24,126 L28,112 L34,98 L33,84 L41,72 L38,58 L24,44 L16,34 L24,28 L35,34 L42,24 L40,14 Z";
   const labels = {
     all:'Koko maa',
+    noNorth:'Koko maa',
     southCentral:'Etelä- ja Keski-Suomi',
     south:'Etelä-Suomi',
     southEast:'Etelä- ja Kaakkois-Suomi',
     southWest:'Lounais- ja Etelä-Suomi',
     coast:'Rannikko ja saaristo',
+    coastNorth:'Rannikko ja Lappi',
     north:'Pohjois-Suomi / Lappi',
     none:'Ei vakiintunutta pesintää'
   };
   let fillShapes = '';
   if(type === 'all'){
     fillShapes = `<rect x="0" y="0" width="100" height="150" fill="#1f7a32"/>`;
+  } else if(type === 'noNorth'){
+    fillShapes = `<path d="M26,24 Q48,18 72,22 L100,150 L0,150 Z" fill="#1f7a32"/>`;
   } else if(type === 'southCentral'){
     fillShapes = `<path d="M0,56 Q48,50 100,58 L100,150 L0,150 Z" fill="#1f7a32"/>`;
   } else if(type === 'south'){
-    fillShapes = `<path d="M0,92 Q48,86 100,94 L100,150 L0,150 Z" fill="#1f7a32"/>`;
+    fillShapes = `<path d="M0,96 Q48,90 100,98 L100,150 L0,150 Z" fill="#1f7a32"/>`;
   } else if(type === 'southEast'){
     fillShapes = `<path d="M38,94 Q68,84 100,88 L100,150 L36,150 Z" fill="#1f7a32"/>`;
   } else if(type === 'southWest'){
@@ -2622,6 +2681,9 @@ function getFinlandMapSVG(name){
   } else if(type === 'coast'){
     fillShapes = `<path d="M20,66 L44,66 L40,86 L34,114 L46,128 L76,122 L76,144 L18,144 Z" fill="#1f7a32"/>
                   <ellipse cx="54" cy="34" rx="11" ry="8" fill="#1f7a32"/>`;
+  } else if(type === 'coastNorth'){
+    fillShapes = `<path d="M0,0 L100,0 L100,54 Q52,60 0,50 Z" fill="#1f7a32"/>
+                  <path d="M20,50 L44,50 L38,86 L34,114 L46,128 L76,122 L76,144 L18,144 Z" fill="#1f7a32"/>`;
   } else if(type === 'north'){
     fillShapes = `<path d="M0,0 L100,0 L100,56 Q52,62 0,52 Z" fill="#1f7a32"/>`;
   } else if(type === 'none'){
@@ -2808,6 +2870,157 @@ function triggerMotorboatEvent(id){
     };
   }, 2200);
 }
+
+function getHikersSVG(isCloseup=false){
+  const w = isCloseup ? 146 : 112, h = isCloseup ? 98 : 66;
+  if(isCloseup){
+    return `<svg viewBox="0 0 140 94" width="${w}" height="${h}">
+      <!-- Taustan havumetsää ja taivasta -->
+      <polygon points="10,76 28,28 46,76" fill="#2d5920" opacity="0.55"/>
+      <polygon points="94,76 114,24 134,76" fill="#234519" opacity="0.55"/>
+      <!-- Retkeilijä 1 (vasen: pipo, rinkka, paperikartta) -->
+      <rect x="20" y="42" width="14" height="28" rx="4" fill="#1d4ed8"/>
+      <path d="M26,48 L44,48 L48,88 L22,88 Z" fill="#15803d"/>
+      <circle cx="35" cy="35" r="9.5" fill="#fed7aa"/>
+      <path d="M25.5,33 Q35,21 44.5,33 Z" fill="#dc2626"/>
+      <circle cx="35" cy="22" r="2.5" fill="#fef08a"/>
+      <circle cx="33" cy="34" r="1.2" fill="#1c1917"/><circle cx="38" cy="34" r="1.2" fill="#1c1917"/>
+      <path d="M33,38.5 Q35.5,41 38,38.5" stroke="#7c2d12" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+      <!-- Retkeilijä 2 (keskellä: lippis, kiikarit kaulassa, osoittaa lintua) -->
+      <rect x="55" y="40" width="15" height="30" rx="4" fill="#b45309"/>
+      <path d="M60,46 L80,46 L84,88 L56,88 Z" fill="#d97706"/>
+      <circle cx="70" cy="32" r="10" fill="#fed7aa"/>
+      <path d="M60,29 Q70,19 80,29 L86,30 L60,30 Z" fill="#1e3a8a"/>
+      <circle cx="68" cy="31" r="1.2" fill="#1c1917"/><circle cx="73" cy="31" r="1.2" fill="#1c1917"/>
+      <path d="M67.5,36 Q70.5,39 73.5,36" stroke="#7c2d12" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+      <rect x="65" y="49" width="4.5" height="8" rx="1" fill="#18181b"/><rect x="71" y="49" width="4.5" height="8" rx="1" fill="#18181b"/>
+      <path d="M79,50 L93,34" stroke="#fed7aa" stroke-width="4" stroke-linecap="round"/>
+      <!-- Retkeilijä 3 (oikea: huivi, rinkka, avoin kartta) -->
+      <rect x="108" y="43" width="13" height="27" rx="4" fill="#0f766e"/>
+      <path d="M92,49 L111,49 L115,88 L89,88 Z" fill="#374151"/>
+      <circle cx="101" cy="36" r="9.5" fill="#fed7aa"/>
+      <path d="M91.5,34 Q101,22 110.5,34 Z" fill="#ca8a04"/>
+      <circle cx="99" cy="35" r="1.2" fill="#1c1917"/><circle cx="104" cy="35" r="1.2" fill="#1c1917"/>
+      <path d="M98.5,39.5 Q101,42 103.5,39.5" stroke="#7c2d12" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+      <!-- Avoin retkikartta käsissä -->
+      <polygon points="44,61 62,58 64,74 46,77" fill="#fef9c3" stroke="#78716c" stroke-width="1"/>
+      <path d="M48,66 Q54,63 60,68" stroke="#dc2626" stroke-width="1.2" fill="none" stroke-dasharray="2,1"/>
+    </svg>`;
+  }
+  return `<svg viewBox="0 0 130 76" width="${w}" height="${h}" style="overflow:visible">
+    <!-- Retkeilijä 1 -->
+    <rect x="10" y="25" width="9" height="19" rx="3" fill="#1d4ed8"/>
+    <path d="M16,28 L27,28 L29,49 L14,49 Z" fill="#15803d"/>
+    <line x1="18" y1="49" x2="15" y2="66" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/>
+    <line x1="24" y1="49" x2="28" y2="66" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="22" cy="20" r="6.2" fill="#fed7aa"/>
+    <path d="M15.8,19 Q22,11 28.2,19 Z" fill="#dc2626"/>
+    <!-- Retkeilijä 2 (kiikarit & kartta) -->
+    <rect x="44" y="23" width="10" height="20" rx="3" fill="#b45309"/>
+    <path d="M51,26 L63,26 L65,48 L49,48 Z" fill="#d97706"/>
+    <line x1="53" y1="48" x2="50" y2="66" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/>
+    <line x1="60" y1="48" x2="64" y2="66" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="57" cy="18" r="6.5" fill="#fed7aa"/>
+    <path d="M50.5,16 Q57,9 63.5,16 L67,17 L50.5,17 Z" fill="#1e3a8a"/>
+    <polygon points="62,31 71,29 72,38 63,40" fill="#fef9c3" stroke="#78716c" stroke-width="0.9"/>
+    <!-- Retkeilijä 3 -->
+    <rect x="80" y="25" width="9" height="19" rx="3" fill="#0f766e"/>
+    <path d="M87,28 L98,28 L100,49 L85,49 Z" fill="#374151"/>
+    <line x1="89" y1="49" x2="86" y2="66" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/>
+    <line x1="95" y1="49" x2="99" y2="66" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="93" cy="20" r="6.2" fill="#fed7aa"/>
+    <path d="M86.8,19 Q93,11 99.2,19 Z" fill="#ca8a04"/>
+  </svg>`;
+}
+
+function playHikerChatter(){
+  if(!audioCtx || audioCtx.state !== 'running' || paused || !running) return;
+  const t = audioCtx.currentTime;
+  [210, 265, 195, 290, 240].forEach((freq, idx) => {
+    const st = t + idx * 0.22;
+    const osc = audioCtx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, st);
+    osc.frequency.linearRampToValueAtTime(freq * (idx % 2 === 0 ? 1.12 : 0.9), st + 0.14);
+    const lp = audioCtx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 650;
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.0001, st);
+    g.gain.linearRampToValueAtTime(0.016, st + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, st + 0.16);
+    osc.connect(lp); lp.connect(g); g.connect(audioCtx.destination);
+    osc.start(st); osc.stop(st + 0.18);
+  });
+}
+
+function triggerHikersEvent(id){
+  if(!running || id !== gameId || hikersActive) return;
+  if(paused){ setTimeout(()=>triggerHikersEvent(id), 2000); return; }
+  hikersActive = true;
+  playHikerChatter();
+
+  const w = game.clientWidth;
+  const h = game.clientHeight;
+  const startX = w - 25;
+  const endX = -65;
+  const y = h * 0.565;
+
+  const el = document.createElement('div');
+  el.style.cssText = `position:absolute;left:${startX}px;top:${y}px;transform:translate(-50%,-50%);z-index:2;pointer-events:none;transition:opacity 0.25s ease;`;
+  const inner = document.createElement('div');
+  inner.style.transform = 'scaleX(-1)';
+  inner.innerHTML = getHikersSVG(false);
+  el.appendChild(inner);
+  game.appendChild(el);
+
+  hikersState = {
+    el, inner,
+    x: startX, y, endX,
+    dir: -1,
+    behindRock: false,
+    lastChatter: Date.now()
+  };
+}
+
+function triggerHikersPopup(){
+  playBookOpen();
+  paused = true;
+  canCloseBook = false;
+  pauseStart = Date.now();
+  overlay.style.display = 'flex';
+  panel.innerHTML = `<div class="book-page" style="text-align:center;padding:42px 24px;">
+    <h2 style="margin:0 0 8px;font-size:28px;color:#1f160f;">Erikoishavainto!</h2>
+    <p style="margin:0;color:#5c4938;font-size:16px;">Tarkastellaan valokuvaa...</p>
+  </div>`;
+
+  setTimeout(()=>{
+    panel.innerHTML = `<div class="book-page" style="max-width:620px;">
+      <div class="book-header">
+        <span>Retkihavainto · Kalliolampi</span>
+        <span>Lahden lukio Gaudia</span>
+      </div>
+      <div class="book-top" style="grid-template-columns:168px 1fr;margin-bottom:14px;">
+        <div class="book-illus" style="width:168px;height:118px;">${getHikersSVG(true)}</div>
+        <div>
+          <h2 class="book-title" style="font-size:23px;">Gaudian abien retkikurssi</h2>
+          <div class="book-sci">Homo sapiens (abiens gaudianus)</div>
+          <div class="book-stats">
+            <div><b>Varustus:</b> rinkat, kiikarit ja paperikartta</div>
+            <div><b>Erityistuntomerkki:</b> Nocco-tölkki</div>
+          </div>
+        </div>
+      </div>
+      <p class="book-desc">
+        Gaudian abien retkikurssilaiset vaeltamassa Kalliolammen luontopolulla. Hienoa nähdä reippaita nuoria raikkaassa ulkoilmassa luonnon keskellä – kartat ja kiikarit kädessä, täysin ilman älypuhelimia!
+      </p>
+      <div class="book-footer">
+        Paina <kbd style="background:#e3d6be;border:1px solid #9e8669;border-radius:3px;padding:2px 7px;font-family:monospace;color:#2b2118;font-weight:bold;">ENTER</kbd> jatkaaksesi retkeä
+      </div>
+    </div>`;
+    canCloseBook = true;
+  }, 1600);
+}
 function playBookOpen(){
   initAudio();
   const t = audioCtx.currentTime;
@@ -2850,22 +3063,18 @@ const dur = 1.45;
   src.start(noiseStart);
 }
 function triggerNewSpeciesBook(name){
-playBookOpen();
+  playBookOpen();
   paused = true;
   canCloseBook = false;
   pauseStart = Date.now();
   overlay.style.display = 'flex';
-  panel.innerHTML = `<div class="book-page" style="text-align:center;padding:42px 24px;">
-    <h2 style="margin:0 0 8px;font-size:30px;color:#1f160f;">Uusi laji!</h2>
-    <p style="margin:0;color:#5c4938;font-size:16px;">Avataan lintukirjaa...</p>
-  </div>`;
 
-  setTimeout(()=>{
+  const renderPage = () => {
     const info = (typeof BIRD_GUIDE !== 'undefined' && BIRD_GUIDE[name]) ? BIRD_GUIDE[name] : {
       sci:'Aves', iucn:'LC', pairs:'–', len:'–', span:'–', desc:'Tiedot päivitetään lintukirjaan.'
     };
     const idx = order.indexOf(name) + 1;
-const pills = ['NA','EX','EW','CR','EN','VU','NT','LC'].map(code =>
+    const pills = ['NA','EX','EW','CR','EN','VU','NT','LC'].map(code =>
       `<span class="iucn-pill iucn-${code}${info.iucn===code?' active':''}">${code}</span>`
     ).join('');
 
@@ -2896,14 +3105,31 @@ const pills = ['NA','EX','EW','CR','EN','VU','NT','LC'].map(code =>
       </div>
       <p class="book-desc">${info.desc}</p>
       <div class="book-footer">
-        Paina <kbd style="background:#e3d6be;border:1px solid #9e8669;border-radius:3px;padding:2px 7px;font-family:monospace;color:#2b2118;font-weight:bold;">SPACE</kbd> sulkeaksesi lintukirjan
+        Paina <kbd style="background:#e3d6be;border:1px solid #9e8669;border-radius:3px;padding:2px 7px;font-family:monospace;color:#2b2118;font-weight:bold;">ENTER</kbd> sulkeaksesi lintukirjan
       </div>
     </div>`;
     canCloseBook = true;
-  }, 2000);
+  };
+
+  if(browsingBookFromAlbum){
+    renderPage();
+  } else {
+    panel.innerHTML = `<div class="book-page" style="text-align:center;padding:42px 24px;">
+      <h2 style="margin:0 0 8px;font-size:30px;color:#1f160f;">Uusi laji!</h2>
+      <p style="margin:0;color:#5c4938;font-size:16px;">Avataan lintukirjaa...</p>
+    </div>`;
+    setTimeout(renderPage, 2000);
+  }
 }
 
 function closeBirdBook(){
+  if(browsingBookFromAlbum){
+    browsingBookFromAlbum = false;
+    paused = false;
+    canCloseBook = false;
+    renderAlbumView();
+    return;
+  }
   const pauseDur = Date.now() - pauseStart;
   startTime += pauseDur;
   if(nextReady > 0) nextReady += pauseDur;
@@ -2915,21 +3141,20 @@ function closeBirdBook(){
   paused = false;
   canCloseBook = false;
   overlay.style.display = 'none';
-  // Pieni 350 ms turvaviive sulkimelle, ettei sulkemis-SPACE ota heti uutta kuvaa
   nextReady = Math.max(nextReady, Date.now() + 350);
-if(pendingFilmSound){
-  pendingFilmSound = false;
-  playFilmChange();
-}
+  if(pendingFilmSound){
+    pendingFilmSound = false;
+    playFilmChange();
+  }
 }
 
 document.addEventListener('keydown',e=>{
   if(paused){
     if(e.code in keys) e.preventDefault();
-    if(e.code==='Space'){ e.preventDefault(); if(canCloseBook) closeBirdBook(); }
+    if(e.code==='Enter' || e.code==='Space' || e.code==='Escape'){ e.preventDefault(); if(canCloseBook) closeBirdBook(); }
     return;
   }
-  if(!running && canRestart && introPhase!=='title'){
+  if(!running && canRestart && introPhase!=='title' && introPhase!=='instructions'){
     if(confirmAlbumReset){
       if(e.code==='Escape' || e.code==='KeyR'){
         e.preventDefault();
@@ -2937,9 +3162,10 @@ document.addEventListener('keydown',e=>{
         renderAlbumView();
         return;
       }
-      if(e.code==='Space'){
+      if(e.code==='Enter' || e.code==='Space'){
         e.preventDefault();
         confirmAlbumReset = false;
+        albumCursor = 0;
         sessionAlbum = {};
         newThisRound.clear();
         sight = {};
@@ -2957,7 +3183,7 @@ document.addEventListener('keydown',e=>{
         <h2 style="margin:0 0 12px;font-size:24px;">Aloitetaanko uusi leikekirja?</h2>
         <p style="color:#ccc;font-size:15px;margin:0 0 22px;">Kaikki tallennetut lintuhavainnot pyyhitään.</p>
         <div style="display:flex;justify-content:center;gap:22px;font-size:14px;">
-          <span>Paina <kbd style="background:#333;border:1px solid #666;border-radius:3px;padding:2px 7px;font-family:monospace;color:#fff;">SPACE</kbd> vahvistaaksesi</span>
+          <span>Paina <kbd style="background:#333;border:1px solid #666;border-radius:3px;padding:2px 7px;font-family:monospace;color:#fff;">ENTER</kbd> vahvistaaksesi</span>
           <span style="color:#aaa;">Paina <kbd style="background:#333;border:1px solid #666;border-radius:3px;padding:2px 7px;font-family:monospace;color:#fff;">ESC</kbd> peruuttaaksesi</span>
         </div>
       </div>`;
@@ -2965,63 +3191,114 @@ document.addEventListener('keydown',e=>{
     }
   }
 
-  if(e.code in keys){e.preventDefault();keys[e.code]=true;return;}
-  if(e.code!=='Space')return;
-  e.preventDefault();
   if(!running){
     if(readingNews){
-      readingNews = false;
-      confirmAlbumReset = false;
-      renderAlbumView();
-      canRestart = true;
+      if(e.code==='Enter'){
+        e.preventDefault();
+        readingNews = false;
+        confirmAlbumReset = false;
+        albumCursor = 0;
+        renderAlbumView();
+        canRestart = true;
+      }
       return;
     }
     if(!canRestart) return;
     if(introPhase==='title'){
-      introPhase='instructions';
-      setMenuMusic(true);
-      panel.innerHTML = `<div class="book-page" style="max-width:880px;padding:26px 32px;">
-        <div style="background:#184e2b;color:#ffffff;border:1.5px solid #fde047;border-radius:4px;padding:12px 20px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-family:Georgia,serif;font-size:25px;font-weight:bold;letter-spacing:2px;">RETKIOPAS</span>
-          <span style="font-family:Arial,sans-serif;font-size:13px;color:#fde047;letter-spacing:1.2px;font-weight:bold;">KALLIOLAMMEN LUONNONSUOJELUALUE</span>
-        </div>
-        <p style="font-size:17.5px;line-height:1.55;color:#2b2118;margin:0 0 18px;">
-          Astu hiljaa Kalliolammen rantapolulle, hengitä raikasta metsäilmaa ja anna katseen levätä vedessä, suolla ja puiden latvoissa. Tarkkaile luonnon heräämistä aamupäivästä iltahämärään ja ikuista harvinaisimmatkin lajit filmille ennen auringonlaskua.
-        </p>
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px;font-family:Arial,sans-serif;">
-          <div style="background:#ede4cf;border:1px solid #cbbba0;border-left:4px solid #1f6b3b;border-radius:4px;padding:14px 15px;">
-            <div style="font-weight:bold;color:#184e2b;font-size:16px;margin-bottom:6px;">1. Valokuvaus</div>
-            <div style="font-size:14.5px;line-height:1.5;color:#3a2d21;">Liikuta etsintä <b>nuolinäppäimillä</b> ja ota kuva <b>SPACE</b>-näppäimellä.</div>
+      if(e.code==='Enter'){
+        e.preventDefault();
+        introPhase='instructions';
+        setMenuMusic(true);
+        panel.innerHTML = `<div class="book-page" style="max-width:880px;padding:26px 32px;">
+          <div style="background:#184e2b;color:#ffffff;border:1.5px solid #fde047;border-radius:4px;padding:12px 20px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-family:Georgia,serif;font-size:25px;font-weight:bold;letter-spacing:2px;">RETKIOPAS</span>
+            <span style="font-family:Arial,sans-serif;font-size:13px;color:#fde047;letter-spacing:1.2px;font-weight:bold;">KALLIOLAMMEN LUONNONSUOJELUALUE</span>
           </div>
-          <div style="background:#ede4cf;border:1px solid #cbbba0;border-left:4px solid #1f6b3b;border-radius:4px;padding:14px 15px;">
-            <div style="font-weight:bold;color:#184e2b;font-size:16px;margin-bottom:6px;">2. Filmirulla</div>
-            <div style="font-size:14.5px;line-height:1.5;color:#3a2d21;">Rullalle mahtuu 12 otosta, minkä jälkeen filmi kelautuu ja vaihtuu automaattisesti.</div>
+          <p style="font-size:17.5px;line-height:1.55;color:#2b2118;margin:0 0 18px;">
+            Astu hiljaa Kalliolammen rantapolulle, hengitä raikasta metsäilmaa ja anna katseen levätä vedessä, suolla ja puiden latvoissa. Tarkkaile luonnon heräämistä aamupäivästä iltahämärään ja ikuista harvinaisimmatkin lajit filmille ennen auringonlaskua.
+          </p>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px;font-family:Arial,sans-serif;">
+            <div style="background:#ede4cf;border:1px solid #cbbba0;border-left:4px solid #1f6b3b;border-radius:4px;padding:14px 15px;">
+              <div style="font-weight:bold;color:#184e2b;font-size:16px;margin-bottom:6px;">1. Valokuvaus</div>
+              <div style="font-size:14.5px;line-height:1.5;color:#3a2d21;">Liikuta etsintä <b>nuolinäppäimillä</b> ja ota kuva <b>SPACE</b>-näppäimellä.</div>
+            </div>
+            <div style="background:#ede4cf;border:1px solid #cbbba0;border-left:4px solid #1f6b3b;border-radius:4px;padding:14px 15px;">
+              <div style="font-weight:bold;color:#184e2b;font-size:16px;margin-bottom:6px;">2. Filmirulla</div>
+              <div style="font-size:14.5px;line-height:1.5;color:#3a2d21;">Rullalle mahtuu 12 otosta, minkä jälkeen filmi kelautuu ja vaihtuu automaattisesti.</div>
+            </div>
+            <div style="background:#ede4cf;border:1px solid #cbbba0;border-left:4px solid #1f6b3b;border-radius:4px;padding:14px 15px;">
+              <div style="font-weight:bold;color:#184e2b;font-size:16px;margin-bottom:6px;">3. Luonnon rytmi</div>
+              <div style="font-size:14.5px;line-height:1.5;color:#3a2d21;">Pidä myös korvat tarkkana, sillä kuunteleminen saattaa paljastaa piileskelevät kulkijat. Arat linnut säikkyvät suljinta, ja osa lajeista näyttäytyy vain päivällä tai iltahämärässä.</div>
+            </div>
           </div>
-          <div style="background:#ede4cf;border:1px solid #cbbba0;border-left:4px solid #1f6b3b;border-radius:4px;padding:14px 15px;">
-            <div style="font-weight:bold;color:#184e2b;font-size:16px;margin-bottom:6px;">3. Luonnon rytmi</div>
-            <div style="font-size:14.5px;line-height:1.5;color:#3a2d21;">Pidä myös korvat tarkkana, sillä kuunteleminen saattaa paljastaa piileskelevät kulkijat. Arat linnut säikkyvät suljinta, ja osa lajeista näyttäytyy vain päivällä tai iltahämärässä.</div>
+          <div style="background:#1f6b3b;color:#f4f6f0;border:1.5px solid #144726;border-radius:4px;padding:12px 18px;text-align:center;font-family:Arial,sans-serif;font-size:16.5px;">
+            Paina <kbd style="background:#f4f6f0;border:1px solid #144726;border-radius:3px;padding:2px 9px;font-family:monospace;color:#184e2b;font-weight:bold;">ENTER</kbd> avataksesi retkipäiväkirjan
           </div>
-        </div>
-        <div style="background:#1f6b3b;color:#f4f6f0;border:1.5px solid #144726;border-radius:4px;padding:12px 18px;text-align:center;font-family:Arial,sans-serif;font-size:16.5px;">
-          Paina <kbd style="background:#f4f6f0;border:1px solid #144726;border-radius:3px;padding:2px 9px;font-family:monospace;color:#184e2b;font-weight:bold;">SPACE</kbd> avataksesi retkipäiväkirjan
-        </div>
-        <div style="margin-top:10px;text-align:center;font-family:Arial,sans-serif;font-size:12.5px;color:#5c4938;">
-          Vinkki: Peli toimii parhaiten koko näytön tilassa (Windows: <b>F11</b> · Mac: <b>Ctrl + Cmd + F</b>).
-        </div>
-      </div>`;
+          <div style="margin-top:10px;text-align:center;font-family:Arial,sans-serif;font-size:12.5px;color:#5c4938;">
+            Vinkki: Peli toimii parhaiten koko näytön tilassa (Windows: <b>F11</b> · Mac: <b>Ctrl + Cmd + F</b>).
+          </div>
+        </div>`;
+      }
       return;
     }
     if(introPhase==='instructions'){
-      introPhase='preAlbum';
-      confirmAlbumReset = false;
-      renderAlbumView();
+      if(e.code==='Enter'){
+        e.preventDefault();
+        introPhase='preAlbum';
+        confirmAlbumReset = false;
+        albumCursor = 0;
+        renderAlbumView();
+      }
       return;
     }
-    introPhase='done';
-    overlay.style.display='none';
-    reset();
+    const list = window.albumFoundList || [];
+    if(list.length > 0 && ['ArrowRight','ArrowLeft','ArrowDown','ArrowUp'].includes(e.code)){
+      e.preventDefault();
+      const cards = Array.from(document.querySelectorAll('.scrap-card[data-album-idx]'));
+      const curEl = cards[albumCursor];
+      if(curEl && cards.length > 1){
+        const r = curEl.getBoundingClientRect();
+        const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        let bestIdx = albumCursor, bestScore = Infinity;
+        cards.forEach((el, i) => {
+          if(i === albumCursor) return;
+          const b = el.getBoundingClientRect();
+          const bx = b.left + b.width / 2, by = b.top + b.height / 2;
+          const dx = bx - cx, dy = by - cy;
+          let valid = false, score = Infinity;
+          if(e.code==='ArrowRight' && dx > 10 && Math.abs(dy) < r.height * 0.7){ valid = true; score = dx + Math.abs(dy) * 2; }
+          else if(e.code==='ArrowLeft' && dx < -10 && Math.abs(dy) < r.height * 0.7){ valid = true; score = -dx + Math.abs(dy) * 2; }
+          else if(e.code==='ArrowDown' && dy > 10){ valid = true; score = dy + Math.abs(dx) * 1.4; }
+          else if(e.code==='ArrowUp' && dy < -10){ valid = true; score = -dy + Math.abs(dx) * 1.4; }
+          if(valid && score < bestScore){ bestScore = score; bestIdx = i; }
+        });
+        albumCursor = bestIdx;
+      }
+      renderAlbumView();
+      const el = document.querySelector(`.scrap-card[data-album-idx="${albumCursor}"]`);
+      if(el) el.scrollIntoView({ block:'nearest' });
+      return;
+    }
+    if(e.code==='Space' && list.length > 0){
+      e.preventDefault();
+      browsingBookFromAlbum = true;
+      triggerNewSpeciesBook(list[albumCursor]);
+      return;
+    }
+    if(e.code==='Enter'){
+      e.preventDefault();
+      albumCursor = 0;
+      introPhase='done';
+      overlay.style.display='none';
+      reset();
+      return;
+    }
     return;
   }
+
+  if(e.code in keys){e.preventDefault();keys[e.code]=true;return;}
+  if(e.code!=='Space')return;
+  e.preventDefault();
   if(Date.now()<nextReady)return;
       playShutter();
   const fl = document.getElementById('flash'); if(fl){ fl.style.transition='none'; fl.style.opacity='0.14'; setTimeout(()=>{ fl.style.transition='opacity 0.16s ease-out'; fl.style.opacity='0'; }, 20); }
@@ -3079,6 +3356,17 @@ notebookOrder.push('Maailmanomistaja');
       stopBoatAudio(1.1);
     }
   }
+let discoveredHikers = false;
+if(hikersState && !hikersState.behindRock && Math.hypot(hikersState.x - mx, hikersState.y - my) < 82){
+  if(!hikersPhotographed){
+    hikersPhotographed = true;
+    discoveredHikers = true;
+    notebookOrder.push('Gaudian retkikurssi');
+    lastLoggedBird = 'Gaudian retkikurssi';
+    renderGrid();
+  }
+  photo.innerHTML = `<div class="polaroid"><div class="polaroid-img">${getHikersSVG(true)}</div><div class="polaroid-label">Gaudian retkikurssi</div></div>`;
+}
   let discoveredNew = null;
   for(let i=birds.length-1;i>=0;i--){
     let b=birds[i];
@@ -3101,10 +3389,13 @@ lastLoggedBird = b.name;
       b.el.remove();birds.splice(i,1);scheduleNext(gameId);
     }
   }
-if(discoveredNew){
-  if(filmShots >= FILM) pendingFilmSound = true;
+if(discoveredHikers){
+  if(filmShots === FILM) pendingFilmSound = true;
+  triggerHikersPopup();
+} else if(discoveredNew){
+  if(filmShots === FILM) pendingFilmSound = true;
   triggerNewSpeciesBook(discoveredNew);
-} else if(filmShots >= FILM){
+} else if(filmShots === FILM){
   playFilmChange();
 }
 });
